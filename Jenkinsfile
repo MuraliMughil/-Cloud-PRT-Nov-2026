@@ -75,7 +75,7 @@ pipeline {
                                 sudo docker run -d \
                                     --name lms-app \
                                     --restart unless-stopped \
-                                    -p 80:80 \
+                                    -p 90:80 \
                                     $DOCKER_USER/$IMAGE_NAME:$IMAGE_TAG
                             "
 
