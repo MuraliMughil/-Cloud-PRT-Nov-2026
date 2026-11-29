@@ -3,92 +3,86 @@ pipeline {
     agent any
 
     environment {
-        DOCKER_IMAGE = 'lms-app'
-        APP1_HOST = '10.0.2.125'
-        APP2_HOST = '10.0.2.21'
+        DOCKER_IMAGE = 'mughilvannan/lms-app'
+        GITHUB_REPO = 'https://github.com/MuraliMughil/-Cloud-PRT-Nov-2026.git'
     }
 
     stages {
 
-        stage('Checkout') {
+        stage('Git Checkout') {
             steps {
+                deleteDir()
+
                 git branch: 'master',
-                    url: 'https://github.com/ritiiks99/Online-Learning-Management-System-with-Automated-DevOps-Pipeline.git'
+                    url: "${GITHUB_REPO}"
+            }
+        }
+
+        stage('Verify Source Code') {
+            steps {
+                sh '''
+                    echo "Checking repository files..."
+                    ls -la
+
+                    test -f Dockerfile
+                    test -f index.html
+
+                    echo "Required files found successfully!"
+                '''
             }
         }
 
         stage('Build Docker Image') {
             steps {
                 sh '''
-                    docker build -t lms-app:${BUILD_NUMBER} .
+                    docker build \
+                    -t $DOCKER_IMAGE:$BUILD_NUMBER .
+
+                    docker tag \
+                    $DOCKER_IMAGE:$BUILD_NUMBER \
+                    $DOCKER_IMAGE:latest
                 '''
             }
         }
 
-        stage('Push Docker Image') {
+        stage('Docker Hub Login') {
             steps {
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-creds',
                         usernameVariable: 'DOCKER_USER',
-                        passwordVariable: 'DOCKER_TOKEN'
+                        passwordVariable: 'DOCKER_PASS'
                     )
                 ]) {
                     sh '''
-                        echo "$DOCKER_TOKEN" | docker login \
-                          -u "$DOCKER_USER" --password-stdin
-
-                        docker tag lms-app:${BUILD_NUMBER} \
-                          $DOCKER_USER/lms-app:${BUILD_NUMBER}
-
-                        docker push \
-                          $DOCKER_USER/lms-app:${BUILD_NUMBER}
-
-                        docker logout
+                        echo "$DOCKER_PASS" | docker login \
+                        -u "$DOCKER_USER" --password-stdin
                     '''
                 }
             }
         }
 
-        stage('Deploy to Application Servers') {
+        stage('Push Docker Image') {
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'dockerhub-creds',
-                        usernameVariable: 'DOCKER_USER',
-                        passwordVariable: 'DOCKER_TOKEN'
-                    )
-                ]) {
-                    sshagent(credentials: ['app-servers-ssh']) {
-                        sh '''
-                            IMAGE="$DOCKER_USER/lms-app:${BUILD_NUMBER}"
-
-                            for HOST in "$APP1_HOST" "$APP2_HOST"
-                            do
-                                ssh ubuntu@$HOST "
-                                    docker pull $IMAGE &&
-                                    (docker rm -f lms-app || true) &&
-                                    docker run -d \
-                                      --restart unless-stopped \
-                                      --name lms-app \
-                                      -p 8080:80 \
-                                      $IMAGE
-                                "
-                            done
-                        '''
-                    }
-                }
+                sh '''
+                    docker push $DOCKER_IMAGE:$BUILD_NUMBER
+                    docker push $DOCKER_IMAGE:latest
+                '''
             }
         }
     }
 
     post {
         success {
-            echo 'LMS application deployed successfully!'
+            echo 'SUCCESS: Docker image built and pushed!'
         }
 
         failure {
-            echo 'Deployment failed. Check Console Output.'
+            echo 'FAILED: Check Jenkins Console Output.'
+        }
+
+        always {
+            echo 'Pipeline execution completed.'
         }
     }
 }
