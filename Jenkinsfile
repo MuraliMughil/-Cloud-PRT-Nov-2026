@@ -13,7 +13,7 @@ pipeline {
             steps {
                 deleteDir()
 
-                git branch: 'master',
+                git branch: 'main',
                     url: "${GITHUB_REPO}"
             }
         }
