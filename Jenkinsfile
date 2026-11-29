@@ -68,3 +68,35 @@ pipeline {
         }
     }
 }
+
+stage('Deploy to Application Servers') {
+    steps {
+        sshagent(credentials: ['app-server-ssh']) {
+            sh '''
+                set -e
+
+                for SERVER in 10.0.2.125 10.0.2.21
+                do
+                    echo "Deploying LMS to $SERVER"
+
+                    ssh ubuntu@$SERVER "
+                        sudo docker pull mughilvannan/lms-app:${BUILD_NUMBER}
+                    "
+
+                    ssh ubuntu@$SERVER "
+                        sudo docker rm -f lms-app || true
+
+                        sudo docker run -d \
+                            --name lms-app \
+                            --restart unless-stopped \
+                            -p 80:80 \
+                            mughilvannan/lms-app:${BUILD_NUMBER}
+                    "
+
+                    echo "Deployment completed on $SERVER"
+                done
+            '''
+        }
+    }
+}
+
