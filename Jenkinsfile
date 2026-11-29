@@ -9,25 +9,15 @@ pipeline {
 
     stages {
 
-        stage('Git Checkout') {
-            steps {
-                deleteDir()
-
-                git branch: 'main',
-                    url: "${GITHUB_REPO}"
-            }
-        }
-
         stage('Verify Source Code') {
             steps {
                 sh '''
                     echo "Checking repository files..."
+                    pwd
                     ls -la
-
                     test -f Dockerfile
                     test -f index.html
-
-                    echo "Required files found successfully!"
+                    echo "Required files found!"
                 '''
             }
         }
@@ -35,12 +25,8 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 sh '''
-                    docker build \
-                    -t $DOCKER_IMAGE:$BUILD_NUMBER .
-
-                    docker tag \
-                    $DOCKER_IMAGE:$BUILD_NUMBER \
-                    $DOCKER_IMAGE:latest
+                    docker build -t $DOCKER_IMAGE:$BUILD_NUMBER .
+                    docker tag $DOCKER_IMAGE:$BUILD_NUMBER $DOCKER_IMAGE:latest
                 '''
             }
         }
@@ -78,11 +64,7 @@ pipeline {
         }
 
         failure {
-            echo 'FAILED: Check Jenkins Console Output.'
-        }
-
-        always {
-            echo 'Pipeline execution completed.'
+            echo 'FAILED: Check Console Output.'
         }
     }
 }
