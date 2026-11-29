@@ -1,10 +1,10 @@
-
 pipeline {
     agent any
 
     environment {
-        DOCKER_IMAGE = 'mughilvannan/lms-app'
-        GITHUB_REPO = 'https://github.com/MuraliMughil/-Cloud-PRT-Nov-2026.git'
+        DOCKER_USER = 'mughilvannan'
+        IMAGE_NAME = 'lms-app'
+        IMAGE_TAG = "${BUILD_NUMBER}"
     }
 
     stages {
@@ -13,8 +13,6 @@ pipeline {
             steps {
                 sh '''
                     echo "Checking repository files..."
-                    pwd
-                    ls -la
                     test -f Dockerfile
                     test -f index.html
                     echo "Required files found!"
@@ -25,8 +23,9 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 sh '''
-                    docker build -t $DOCKER_IMAGE:$BUILD_NUMBER .
-                    docker tag $DOCKER_IMAGE:$BUILD_NUMBER $DOCKER_IMAGE:latest
+                    docker build -t $DOCKER_USER/$IMAGE_NAME:$IMAGE_TAG .
+                    docker tag $DOCKER_USER/$IMAGE_NAME:$IMAGE_TAG \
+                        $DOCKER_USER/$IMAGE_NAME:latest
                 '''
             }
         }
@@ -35,14 +34,14 @@ pipeline {
             steps {
                 withCredentials([
                     usernamePassword(
-                        credentialsId: 'dockerhub-creds',
-                        usernameVariable: 'DOCKER_USER',
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER_CRED',
                         passwordVariable: 'DOCKER_PASS'
                     )
                 ]) {
                     sh '''
                         echo "$DOCKER_PASS" | docker login \
-                        -u "$DOCKER_USER" --password-stdin
+                            -u "$DOCKER_USER_CRED" --password-stdin
                     '''
                 }
             }
@@ -51,52 +50,50 @@ pipeline {
         stage('Push Docker Image') {
             steps {
                 sh '''
-                    docker push $DOCKER_IMAGE:$BUILD_NUMBER
-                    docker push $DOCKER_IMAGE:latest
+                    docker push $DOCKER_USER/$IMAGE_NAME:$IMAGE_TAG
+                    docker push $DOCKER_USER/$IMAGE_NAME:latest
                 '''
+            }
+        }
+
+        stage('Deploy to Application Servers') {
+            steps {
+                sshagent(credentials: ['app-server-ssh']) {
+                    sh '''
+                        set -e
+
+                        for SERVER in 10.0.2.125 10.0.2.21
+                        do
+                            echo "Deploying to $SERVER"
+
+                            ssh -o BatchMode=yes ubuntu@$SERVER "
+                                sudo docker pull $DOCKER_USER/$IMAGE_NAME:$IMAGE_TAG &&
+                                sudo docker rm -f lms-app || true
+                            "
+
+                            ssh ubuntu@$SERVER "
+                                sudo docker run -d \
+                                    --name lms-app \
+                                    --restart unless-stopped \
+                                    -p 80:80 \
+                                    $DOCKER_USER/$IMAGE_NAME:$IMAGE_TAG
+                            "
+
+                            echo "Deployment completed on $SERVER"
+                        done
+                    '''
+                }
             }
         }
     }
 
     post {
         success {
-            echo 'SUCCESS: Docker image built and pushed!'
+            echo 'SUCCESS: LMS application deployed to both servers!'
         }
 
         failure {
-            echo 'FAILED: Check Console Output.'
+            echo 'FAILURE: Check Jenkins console output.'
         }
     }
 }
-
-stage('Deploy to Application Servers') {
-    steps {
-        sshagent(credentials: ['app-server-ssh']) {
-            sh '''
-                set -e
-
-                for SERVER in 10.0.2.125 10.0.2.21
-                do
-                    echo "Deploying LMS to $SERVER"
-
-                    ssh ubuntu@$SERVER "
-                        sudo docker pull mughilvannan/lms-app:${BUILD_NUMBER}
-                    "
-
-                    ssh ubuntu@$SERVER "
-                        sudo docker rm -f lms-app || true
-
-                        sudo docker run -d \
-                            --name lms-app \
-                            --restart unless-stopped \
-                            -p 80:80 \
-                            mughilvannan/lms-app:${BUILD_NUMBER}
-                    "
-
-                    echo "Deployment completed on $SERVER"
-                done
-            '''
-        }
-    }
-}
-
