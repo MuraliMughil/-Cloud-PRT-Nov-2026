@@ -58,7 +58,7 @@ pipeline {
 
         stage('Deploy to Application Servers') {
             steps {
-                sshagent(credentials: ['app-server-ssh']) {
+                sshagent(credentials: ['app-servers-ssh']) {
                     sh '''
                         set -e
 
