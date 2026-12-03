@@ -1,0 +1,33 @@
+
+variable "aws_region" {
+  description = "AWS region"
+  type        = string
+  default     = "ap-southeast-1"
+}
+
+variable "key_name" {
+  description = "Existing AWS EC2 key pair"
+  type        = string
+  default     = "Singap"
+}
+
+variable "admin_cidr" {
+  description = "Control Node public IP"
+  type        = string
+}
+
+variable "app_port" {
+  description = "LMS application port"
+  type        = number
+  default     = 3000
+}
+
+variable "app_instance_type" {
+  type    = string
+  default = "t3.small"
+}
+
+variable "jenkins_instance_type" {
+  type    = string
+  default = "t3.medium"
+}
